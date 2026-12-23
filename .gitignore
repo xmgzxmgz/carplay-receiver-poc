@@ -1,0 +1,4 @@
+build/
+*.o
+airplay-identity.bin
+.DS_Store
