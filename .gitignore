@@ -2,3 +2,6 @@ build/
 *.o
 airplay-identity.bin
 .DS_Store
+mfi/
+*.pk8
+*.p7b

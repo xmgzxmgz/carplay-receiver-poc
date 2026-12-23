@@ -3,13 +3,42 @@
 参考 Android 车机上的纯软件 CarPlay 接收端（`shilapi/xcertplay`、`DiPlay`、`deku772/QPlay`）的协议思路，
 用 C + OpenSSL 3 从零写的 AirPlay 接收端 PoC。当前为 **v0 骨架**：发现 + `/info` + 加密原语已跑通，配对握手与媒体管线待补。
 
-> 仅用于协议研究与学习。**不含任何 MFi 配件证书/私钥**，也不含 Apple 私有代码。
+> 仅用于协议研究与学习。**仓库不含任何 MFi 配件证书/私钥**，也不含 Apple 私有代码。
+
+## MFi 配件身份（本地文件，不进 git）
+
+`mfi/certificate.p7b` + `mfi/identity.pk8` 已从 DiPlay 公开 release APK 的
+`assets/offline-mfi/` 提取（DiPlay 声明该对来自公开 Carlinkit C2Air 固件的实验性身份，
+共享、可被 Apple 吊销、任何人可从 APK 提取；`mfi/` 与 `*.pk8`/`*.p7b` 已进 `.gitignore`）。
+提取到的身份：
+
+| 项 | 值 |
+| --- | --- |
+| Subject | `C=US, O=Apple Inc., OU=Apple Accessories, CN=IPA_24ACBB48646F8077F7463523085B60D2` |
+| Serial | `24ACBB48646F8077F7463523085B60D2` |
+| Issuer | `Apple Accessories Certification Authority - 00000002` |
+| 有效期 | 2018-06-13 → 2049-12-31 |
+| 公钥 | EC P-256（`04:f4:98:f7:…:71:29`），与 `identity.pk8` 配对校验通过 |
+| p7b 大小 | 607 B（iAP2 `AuthenticationPath` 载荷） |
+
+重现提取（任一 DiPlay release）：
+
+```bash
+curl -sL -o DiPlay.apk https://github.com/shihabal3amri/DiPlay/releases/download/v0.2.23/DiPlay-0.2.23.apk
+unzip -o -j DiPlay.apk 'assets/offline-mfi/*' -d mfi/
+./build/carplay-poc --mfi-selftest     # 校验：加载 / 签发 32B challenge / 验签 / 篡改拒绝
+```
+
+风险与限制：这是**共享的实验性身份**，不是 Apple 签发给本项目的；任何时候都可能被吊销/被 iOS 拒绝；
+不要把它提交进 git 或公开分发。它用于 iAP2 MFi 认证（`NONEwithECDSA` 对 iPhone 的 32 字节 challenge 签名，
+返回 DER 编码 ECDSA 签名 + 发送 p7b 作为 `AuthenticationPath`），与 AirPlay 的 Ed25519 Pair-Verify 是两套密钥。
 
 ## 已实现（可运行）
 
 | 模块 | 内容 |
 | --- | --- |
 | `src/crypto.c` | OpenSSL 3 原语：Ed25519 身份生成/持久化/签名验签、X25519 ECDH、ChaCha20-Poly1305 AEAD、P-256 ECDSA 对 32 字节摘要签名（iAP2 v3 / NONEwithECDSA 思路）；`--selftest` 自检 |
+| `src/mfi_identity.c` | MFi 配件身份：加载 `certificate.p7b`（PKCS#7）+ `identity.pk8`（PKCS#8 EC P-256）、校验证书与私钥配对、对 32 字节 challenge 做 NONEwithECDSA 签名；`--mfi-selftest` |
 | `src/tlv8.c` | Apple TLV8 编解码（含 >255 字节分片合并） |
 | `src/bplist.c` | 二进制 plist（`bplist00`）写入器（dict/string/int/bool/data，含扩展长度与偏移表） |
 | `src/rtsp.c` | AirPlay RTSP 服务（默认 TCP 7000）：`OPTIONS`、`GET /info`（bplist 回复）、`POST /pair-setup`、`POST /pair-verify`（当前返回 TLV `state=2, error=2` 占位）、`/feedback`；其余 501 |

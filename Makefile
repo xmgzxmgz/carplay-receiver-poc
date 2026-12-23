@@ -4,7 +4,7 @@ OPENSSL_PREFIX ?= /opt/homebrew/opt/openssl@3
 CFLAGS += -I$(OPENSSL_PREFIX)/include
 LDFLAGS += -L$(OPENSSL_PREFIX)/lib -lcrypto -lpthread
 
-SRC = src/main.c src/crypto.c src/tlv8.c src/bplist.c src/rtsp.c src/mdns.c
+SRC = src/main.c src/crypto.c src/mfi_identity.c src/tlv8.c src/bplist.c src/rtsp.c src/mdns.c
 BIN = build/carplay-poc
 
 all: $(BIN)
